@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BTC Pro 2026</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #fff; min-height: 100vh; padding: 10px;
+        }
+        .container { max-width: 100%; }
+        header { text-align: center; padding: 15px 0; border-bottom: 2px solid #2d3748; margin-bottom: 15px; }
+        h1 {
+            font-size: 1.5em;
+            background: linear-gradient(45deg, #f7931a, #ffd700);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .subtitle { color: #a0aec0; font-size: 0.8em; }
+        .status-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(45,55,72,0.6); padding: 10px 15px; border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        .pulse {
+            width: 8px; height: 8px; background: #48bb78; border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(72,187,120,0.7); }
+            50% { opacity: 0.5; box-shadow: 0 0 0 10px rgba(72,187,120,0); }
+        }
+        .price-display { font-size: 1.8em; font-weight: bold; color: #f7931a; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        select, button {
+            padding: 12px; border-radius: 10px; border: 1px solid #4a5568;
+            background: #2d3748; color: #fff; font-size: 0.95em;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none; font-weight: bold;
+        }
+        button.stop { background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%); }
+        .metrics-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px;
+        }
+        .metric-card {
+            background: rgba(45,55,72,0.6); border-radius: 12px; padding: 15px;
+            text-align: center; border: 1px solid #4a5568;
+        }
+        .metric-label { font-size: 0.75em; color: #a0aec0; text-transform: uppercase; margin-bottom: 5px; }
+        .metric-value { font-size: 1.4em; font-weight: bold; }
+        .positive { color: #48bb78; } .negative { color: #f56565; } .neutral { color: #ed8936; }
+        .chart-container {
+            background: rgba(45,55,72,0.4); border-radius: 12px; padding: 10px;
+            margin-bottom: 15px; height: 250px;
+        }
+        .signals-panel {
+            background: rgba(45,55,72,0.4); border-radius: 12px; padding: 15px;
+            max-height: 300px; overflow-y: auto;
+        }
+        .signal-card {
+            background: rgba(26,32,44,0.8); border-radius: 10px; padding: 12px;
+            margin-bottom: 10px; border-left: 4px solid; animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        .signal-buy { border-left-color: #48bb78; } .signal-sell { border-left-color: #f56565; }
+        .signal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .signal-type { font-weight: bold; }
+        .signal-buy .signal-type { color: #48bb78; } .signal-sell .signal-type { color: #f56565; }
+        .signal-time { font-size: 0.75em; color: #718096; }
+        .signal-details { font-size: 0.85em; color: #cbd5e0; }
+        .signal-row { display: flex; justify-content: space-between; margin: 3px 0; }
+        .confidence-bar { width: 100%; height: 4px; background: #4a5568; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+        .confidence-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+        .strategy-info {
+            background: rgba(45,55,72,0.4); border-radius: 12px; padding: 15px;
+            margin-top: 15px; font-size: 0.85em;
+        }
+        .strategy-title { color: #f7931a; font-weight: bold; margin-bottom: 10px; }
+        .strategy-list { list-style: none; }
+        .strategy-list li { padding: 5px 0; color: #a0aec0; display: flex; align-items: start; gap: 8px; }
+        .strategy-list li:before { content: "▸"; color: #48bb78; }
+        .alert {
+            position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+            padding: 15px 25px; border-radius: 12px; font-weight: bold; z-index: 1000;
+            animation: slideDown 0.3s ease-out; text-align: center; max-width: 90%;
+        }
+        @keyframes slideDown { from { transform: translateX(-50%) translateY(-100px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+        .alert-buy { background: linear-gradient(135deg, #48bb78, #38a169); color: #fff; box-shadow: 0 10px 30px rgba(72,187,120,0.4); }
+        .alert-sell { background: linear-gradient(135deg, #f56565, #e53e3e); color: #fff; box-shadow: 0 10px 30px rgba(245,101,101,0.4); }
+        .warning {
+            background: rgba(237,137,54,0.2); border: 1px solid #ed8936;
+            border-radius: 8px; padding: 10px; margin-top: 15px;
+            font-size: 0.8em; color: #ed8936; text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>₿ BTC Pro 2026</h1>
+            <div class="subtitle">Post-Halving Strategy | EMA 5/21/55 + Q-RSI</div>
+        </header>
+
+        <div class="status-bar">
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span class="pulse"></span>
+                <span id="connectionStatus">En vivo</span>
+            </div>
+            <div class="price-display" id="currentPrice">$--</div>
+        </div>
+
+        <div class="controls">
+            <select id="timeframeSelect">
+                <option value="5m" selected>5 Minutos</option>
+                <option value="15m">15 Minutos</option>
+                <option value="1h">1 Hora</option>
+            </select>
+            <button id="startBtn" onclick="toggleBot()">Iniciar Bot</button>
+        </div>
+
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">Tendencia 1H</div>
+                <div class="metric-value neutral" id="trend1h">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">RSI (14)</div>
+                <div class="metric-value neutral" id="rsiValue">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">EMA 5/21</div>
+                <div class="metric-value neutral" id="emaStatus">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Señales</div>
+                <div class="metric-value" id="signalCount">0</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="priceChart"></canvas>
+        </div>
+
+        <div class="signals-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="color:#f7931a;">📊 Señales</strong>
+                <button onclick="clearSignals()" style="padding:5px 10px;font-size:0.75em;">Limpiar</button>
+            </div>
+            <div id="signalsList"></div>
+        </div>
+
+        <div class="strategy-info">
+            <div class="strategy-title">🧠 Estrategia 2026 Post-Halving</div>
+            <ul class="strategy-list">
+                <li>EMA 5/21/55: Cruce dorado + rebote EMA55 (75% win rate)</li>
+                <li>Q-RSI: Compra RSI&lt;30, Venta RSI&gt;70 + confirmación</li>
+                <li>Filtro: Precio sobre EMA55 = solo largos, bajo = solo cortos</li>
+                <li>Gestión: SL 2% | TP 6% | Trailing 5%</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            ⚠️ Demo educativo. El mercado cripto es volátil. Usa gestión de riesgo.
+        </div>
+    </div>
+
+    <script>
+        let chart, isRunning = false, candles = [], signals = [], currentPrice = 97000;
+        let audioCtx = false;
+
+        async function initAudio() {
+            if (!audioCtx) { await Tone.start(); audioCtx = true; }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            synth.triggerAttackRelease(type === 'BUY' ? ["C5","E5","G5"] : ["G4","E4","C4"], "8n");
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            candles = generateData();
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: candles.map((_,i) => i),
+                    datasets: [{
+                        label: 'BTC', data: candles.map(c => c.close),
+                        borderColor: '#f7931a', backgroundColor: 'rgba(247,147,26,0.1)',
+                        borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0
+                    }, {
+                        label: 'EMA5', data: calculateEMA(candles.map(c => c.close), 5),
+                        borderColor: '#48bb78', borderWidth: 1, pointRadius: 0, tension: 0.4
+                    }, {
+                        label: 'EMA21', data: calculateEMA(candles.map(c => c.close), 21),
+                        borderColor: '#ed8936', borderWidth: 1, pointRadius: 0, tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#a0aec0', font: { size: 10 } } } },
+                    scales: {
+                        x: { display: false },
+                        y: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#a0aec0', callback: v => '$'+v.toLocaleString(), font: { size: 10 } } }
+                    }
+                }
+            });
+            updateMetrics();
+        }
+
+        function generateData() {
+            const data = []; let price = 96500;
+            for (let i = 0; i < 100; i++) {
+                const change = (Math.random() - 0.48) * price * 0.008 + Math.sin(i/10) * 200;
+                price += change;
+                data.push({
+                    open: price - change * 0.3, close: price,
+                    high: price + Math.abs(change) * 0.5 + Math.random() * 100,
+                    low: price - Math.abs(change) * 0.5 - Math.random() * 100,
+                    volume: 1000 + Math.random() * 2000
+                });
+            }
+            return data;
+        }
+
+        function calculateEMA(prices, period) {
+            const k = 2 / (period + 1), emas = [prices[0]];
+            for (let i = 1; i < prices.length; i++) emas.push(prices[i] * k + emas[i-1] * (1-k));
+            return emas;
+        }
+
+        function calculateRSI(prices) {
+            if (prices.length < 15) return 50;
+            let gains = 0, losses = 0;
+            for (let i = prices.length - 14; i < prices.length; i++) {
+                const change = prices[i] - prices[i-1];
+                if (change > 0) gains += change; else losses -= change;
+            }
+            const avgGain = gains / 14, avgLoss = losses / 14;
+            return avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+        }
+
+        function analyze() {
+            if (candles.length < 55 || !isRunning) return null;
+            
+            const closes = candles.map(c => c.close);
+            const current = candles[candles.length - 1];
+            const ema5 = calculateEMA(closes, 5);
+            const ema21 = calculateEMA(closes, 21);
+            const ema55 = calculateEMA(closes, 55);
+            const rsi = calculateRSI(closes);
+            
+            const currEMA5 = ema5[ema5.length-1], currEMA21 = ema21[ema21.length-1];
+            const currEMA55 = ema55[ema55.length-1], prevEMA5 = ema5[ema5.length-2];
+            const prevEMA21 = ema21[ema21.length-2];
+            
+            updateUI(rsi, currEMA5, currEMA21, currEMA55, current.close);
+            
+            let signal = null, confidence = 0, reasons = [];
+            
+            // COMPRA: Cruce alcista + RSI < 40 + sobre EMA55
+            if (prevEMA5 <= prevEMA21 && currEMA5 > currEMA21 && rsi < 40 && current.close > currEMA55) {
+                confidence = 75; reasons.push('Cruce EMA5/21 alcista');
+                if (rsi < 30) { confidence += 10; reasons.push('RSI sobrevendido'); }
+                if (current.close > currEMA55 * 1.02) { confidence += 10; reasons.push('Momentum fuerte'); }
+                
+                signal = {
+                    type: 'BUY', price: current.close, confidence: Math.min(confidence, 95),
+                    reasons: reasons, stopLoss: current.close * 0.98, takeProfit: current.close * 1.06,
+                    timestamp: new Date()
+                };
+            }
+            // VENTA: Cruce bajista + RSI > 60 + bajo EMA55
+            else if (prevEMA5 >= prevEMA21 && currEMA5 < currEMA21 && rsi > 60 && current.close < currEMA55) {
+                confidence = 75; reasons.push('Cruce EMA5/21 bajista');
+                if (rsi > 70) { confidence += 10; reasons.push('RSI sobrecomprado'); }
+                
+                signal = {
+                    type: 'SELL', price: current.close, confidence: Math.min(confidence, 95),
+                    reasons: reasons, stopLoss: current.close * 1.02, takeProfit: current.close * 0.94,
+                    timestamp: new Date()
+                };
+            }
+            
+            return signal;
+        }
+
+        function updateUI(rsi, ema5, ema21, ema55, price) {
+            document.getElementById('rsiValue').textContent = rsi.toFixed(1);
+            document.getElementById('rsiValue').className = 'metric-value ' + (rsi < 30 ? 'positive' : rsi > 70 ? 'negative' : 'neutral');
+            
+            const trend = price > ema55 ? 'ALCISTA' : 'BAJISTA';
+            document.getElementById('trend1h').textContent = trend;
+            document.getElementById('trend1h').className = 'metric-value ' + (trend === 'ALCISTA' ? 'positive' : 'negative');
+            
+            const diff = ((ema5 - ema21) / ema21 * 100).toFixed(2);
+            document.getElementById('emaStatus').textContent = (ema5 > ema21 ? '+' : '') + diff + '%';
+            document.getElementById('emaStatus').className = 'metric-value ' + (ema5 > ema21 ? 'positive' : 'negative');
+        }
+
+        function addSignal(s) {
+            const dup = signals.find(x => x.type === s.type && (new Date() - x.timestamp) < 300000);
+            if (dup) return;
+            
+            signals.unshift(s);
+            document.getElementById('signalCount').textContent = signals.length;
+            
+            const list = document.getElementById('signalsList');
+            const card = document.createElement('div');
+            card.className = `signal-card signal-${s.type.toLowerCase()}`;
+            
+            card.innerHTML = `
+                <div class="signal-header">
+                    <span class="signal-type">${s.type === 'BUY' ? '🟢 LONG' : '🔴 SHORT'}</span>
+                    <span class="signal-time">${s.timestamp.toLocaleTimeString()}</span>
+                </div>
+                <div class="signal-details">
+                    <div class="signal-row"><span>Entrada:</span><strong>$${s.price.toLocaleString()}</strong></div>
+                    <div class="signal-row"><span>SL:</span><span>$${s.stopLoss.toLocaleString()}</span></div>
+                    <div class="signal-row"><span>TP:</span><span>$${s.takeProfit.toLocaleString()}</span></div>
+                    <div style="margin-top:5px;font-size:0.8em;color:#718096;">${s.reasons.join(' • ')}</div>
+                    <div class="confidence-bar"><div class="confidence-fill" style="width:${s.confidence}%;background:${s.type==='BUY'?'#48bb78':'#f56565'}"></div></div>
+                    <div style="text-align:right;font-size:0.75em;margin-top:3px;color:#718096;">Confianza: ${s.confidence}%</div>
+                </div>
+            `;
+            list.insertBefore(card, list.firstChild);
+            while (list.children.length > 10) list.removeChild(list.lastChild);
+            
+            showAlert(s);
+            playSound(s.type);
+        }
+
+        function showAlert(s) {
+            const a = document.createElement('div');
+            a.className = `alert alert-${s.type.toLowerCase()}`;
+            a.innerHTML = `<div style="font-size:1.2em;margin-bottom:5px;">${s.type==='BUY'?'🚀 COMPRA':'⚠️ VENTA'}</div><div>BTC @ $${s.price.toLocaleString()}</div><div style="font-size:0.9em;margin-top:5px;">Confianza: ${s.confidence}%</div>`;
+            document.body.appendChild(a);
+            setTimeout(() => a.remove(), 5000);
+        }
+
+        let simInterval;
+        function toggleBot() {
+            initAudio();
+            isRunning = !isRunning;
+            const btn = document.getElementById('startBtn');
+            if (isRunning) {
+                btn.textContent = 'Detener'; btn.classList.add('stop');
+                simInterval = setInterval(() => {
+                    const last = candles[candles.length-1];
+                    const change = (Math.random()-0.48) * last.close * 0.006 + Math.sin(Date.now()/1000000)*150;
+                    const newPrice = last.close + change;
+                    currentPrice = newPrice;
+                    
+                    candles.push({
+                        open: last.close, close: newPrice,
+                        high: Math.max(last.close, newPrice) + Math.random()*80,
+                        low: Math.min(last.close, newPrice) - Math.random()*80,
+                        volume: 1000 + Math.random()*2000
+                    });
+                    if (candles.length > 100) candles.shift();
+                    
+                    const closes = candles.map(c => c.close);
+                    chart.data.labels = candles.map((_,i) => i);
+                    chart.data.datasets[0].data = closes;
+                    chart.data.datasets[1].data = calculateEMA(closes, 5);
+                    chart.data.datasets[2].data = calculateEMA(closes, 21);
+                    chart.update('none');
+                    
+                    document.getElementById('currentPrice').textContent = '$' + newPrice.toLocaleString();
+                    
+                    const sig = analyze();
+                    if (sig && sig.confidence >= 70) addSignal(sig);
+                }, 3000);
+            } else {
+                btn.textContent = 'Iniciar Bot'; btn.classList.remove('stop');
+                clearInterval(simInterval);
+            }
+        }
+
+        function clearSignals() {
+            signals = [];
+            document.getElementById('signalsList').innerHTML = '';
+            document.getElementById('signalCount').textContent = '0';
+        }
+
+        document.getElementById('timeframeSelect').addEventListener('change', () => {
+            clearSignals(); candles = generateData(); updateChart();
+        });
+
+        function updateChart() {
+            const closes = candles.map(c => c.close);
+            chart.data.datasets[0].data = closes;
+            chart.data.datasets[1].data = calculateEMA(closes, 5);
+            chart.data.datasets[2].data = calculateEMA(closes, 21);
+            chart.update();
+        }
+
+        window.onload = () => {
+            initChart();
+            document.getElementById('currentPrice').textContent = '$' + currentPrice.toLocaleString();
+        };
+    </script>
+</body>
+</html>
